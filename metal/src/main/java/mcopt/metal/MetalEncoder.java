@@ -95,6 +95,8 @@ final class MetalEncoder implements CommandEncoderBackend {
 	private final ArrayDeque<Frame> inFlight = new ArrayDeque<>();
 	private List<Runnable> afterThisFrame = new ArrayList<>();
 	private final Set<MetalTexture> pendingClears = new HashSet<>();
+	/** pendingClears as a list for the per-pass scan (flushClear removes from the set: no iterator over it). */
+	private final java.util.ArrayList<MetalTexture> clearScan = new java.util.ArrayList<>();
 	/**
 	 * MTLPixelFormat per color attachment of the current pass when a format redirect (MetalHooks.Redirect.formats) put it
 	 * on attachments its pipelines weren't built for, so their variants draw it (MetalPipeline.state); null otherwise.
@@ -376,7 +378,10 @@ final class MetalEncoder implements CommandEncoderBackend {
 		// Anything sampled inside this pass must have its deferred clear in memory before the pass starts (with lazyClears: when it's bound)
 		boolean lazy = LAZY_CLEARS && redirect == null && keptDelegate == null;
 		if (!this.pendingClears.isEmpty()) {
-			for (MetalTexture t : List.copyOf(this.pendingClears)) {
+			this.clearScan.clear();
+			this.clearScan.addAll(this.pendingClears);
+			for (int i = 0; i < this.clearScan.size(); i++) {
+				MetalTexture t = this.clearScan.get(i);
 				if (t.isClosed()) this.pendingClears.remove(t);
 				else if (!lazy && !this.isAttachment(t, colors, depth)) this.flushClear(t);
 			}
@@ -440,7 +445,7 @@ final class MetalEncoder implements CommandEncoderBackend {
 					MemoryUtil.memPutAddress(colorHandles + i * 8L, redirect.colors()[i]);
 					float[] c = redirect.clears() == null ? null : redirect.clears()[i];
 					if (c != null && c.length == 0) MemoryUtil.memPutFloat(clears + i * 20L, 2); // MetalBridge.DONT_CARE: not loaded
-					else if (c != null) putClear(clears + i * 20L, new org.joml.Vector4f(c[0], c[1], c[2], c[3]));
+					else if (c != null) putClear(clears + i * 20L, CLEAR_SCRATCH.set(c[0], c[1], c[2], c[3]));
 				}
 				colorCount = redirect.colors().length;
 				width = redirect.width();
@@ -527,6 +532,9 @@ final class MetalEncoder implements CommandEncoderBackend {
 	private void forgetSettledClears() {
 		this.pendingClears.removeIf(t -> !t.hasPendingClear());
 	}
+
+	/** putClear only reads it: one instance, no allocation per clear. */
+	private static final org.joml.Vector4f CLEAR_SCRATCH = new org.joml.Vector4f();
 
 	private static void putClear(long at, Vector4fc c) {
 		MemoryUtil.memPutFloat(at, 1);

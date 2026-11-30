@@ -56,6 +56,15 @@ final class MetalPipeline implements BackendRenderPipeline {
 	final int depthCompare;
 	/** Sodium solid/cutout terrain only, with MetalTerrain on: the same pipeline fetching its own vertices; 0 otherwise. */
 	final long pulled;
+	/** Vanilla's clouds (drawIndexed asks per draw). */
+	final boolean clouds;
+	/**
+	 * The last (formats array identity, depth) state() resolved and its PSO: an HDR world pass asks on every pipeline
+	 * switch, and variant() would build a String key and take its lock each time (an allocation per switch).
+	 */
+	private int @Nullable [] lastFormats;
+	private boolean lastDepth;
+	private long lastState;
 	private final MetalEncoder encoder;
 	private boolean closed;
 	/**
@@ -90,6 +99,7 @@ final class MetalPipeline implements BackendRenderPipeline {
 		this.depthState = depthState;
 		this.depthCompare = depthCompare;
 		this.name = info.name();
+		this.clouds = "minecraft:pipeline/clouds".equals(this.name) || "minecraft:pipeline/flat_clouds".equals(this.name);
 		this.uniforms = info.uniforms();
 		this.cull = info.cull();
 		this.wireframe = info.polygonMode() == PolygonMode.WIREFRAME;
@@ -579,12 +589,18 @@ final class MetalPipeline implements BackendRenderPipeline {
 	long state(int @Nullable [] formats, boolean depth) {
 		long own = depth ? this.withDepth : this.withoutDepth;
 		if (formats == null || this.info == null || formats.length != this.colorTargets) return own;
+		if (formats == this.lastFormats && depth == this.lastDepth) return this.lastState;
+		long state;
 		try {
-			return this.variant(formats, depth, false);
+			state = this.variant(formats, depth, false);
 		} catch (RuntimeException e) {
 			if (FAILED_VARIANTS.add(this.name)) System.out.println("mcopt-metal: no " + java.util.Arrays.toString(formats) + " variant of " + this.name + ": " + firstLine(e));
-			return own;
+			state = own;
 		}
+		this.lastFormats = formats;
+		this.lastDepth = depth;
+		this.lastState = state;
+		return state;
 	}
 
 	/** state() for the MetalTerrain pulled twin. */

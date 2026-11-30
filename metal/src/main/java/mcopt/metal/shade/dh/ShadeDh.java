@@ -82,6 +82,11 @@ public final class ShadeDh {
 	private static Object transparencyComplete;
 	private static Method setApi, getTrue;
 	private static boolean warnedFade;
+	/** The player's DH LOD distance the presets are capped at (see radius()), and the Integer handed to apply() for it. */
+	private static int radiusCap = Integer.MIN_VALUE;
+	private static Integer radiusValue;
+	/** Frames between the checks of DH's vanilla fade mode (a reflective call; the warning only matters once). */
+	private static int fadeCheck;
 	private static Class<?> fadeEnum, shadingEnum;
 	private static boolean failed, resolved, logged;
 	/**
@@ -147,7 +152,7 @@ public final class ShadeDh {
 			// v1.0-alpha.2 Profile takes DOUBLE_PASS out of DistantHorizons.toml before DH reads it (DhCompat.fixVanillaFade), so this
 			// shows only when the player picks DOUBLE_PASS in DH's settings during the session
 			apply(FADE, shading ? named(fadeEnum, "mcopt.shade.dh.fade", "dh") : null);
-			if (shading && DIRECT && !warnedFade && "DOUBLE_PASS".equals(String.valueOf(getTrue.invoke(FADE.entry)))) {
+			if (shading && DIRECT && !warnedFade && fadeCheck++ % 240 == 0 && "DOUBLE_PASS".equals(String.valueOf(getTrue.invoke(FADE.entry)))) {
 				warnedFade = true;
 				System.out.println("[mcopt] shade dh: WARNING: Distant Horizons' vanilla fade is DOUBLE_PASS, which hides the near world with mcopt-shade's"
 					+ " direct composite. Set it to SINGLE_PASS or NONE (DH settings > Graphics > Quality > Vanilla fade) and restart the game.");
@@ -164,7 +169,7 @@ public final class ShadeDh {
 			// (mcopt.shade.dh.transparency=dh: DH's own); the LODs rebuild with the water in the translucent pipeline
 			apply(TRANSPARENCY, shading && !"dh".equalsIgnoreCase(System.getProperty("mcopt.shade.dh.transparency", "complete")) ? transparencyComplete : null);
 			Object[] preset = shading ? PRESET_VALUES.get(System.getProperty("mcopt.shade.dh.preset", "balanced")) : null;
-			apply(RADIUS, preset == null ? null : preset[0]);
+			apply(RADIUS, preset == null ? null : radius((Integer) preset[0]));
 			apply(HQUALITY, preset == null ? null : preset[1]);
 			apply(VQUALITY, preset == null ? null : preset[2]);
 			apply(MAXRES, preset == null ? null : preset[3]);
@@ -182,6 +187,26 @@ public final class ShadeDh {
 
 	private static void apply(Entry e, Object want) throws ReflectiveOperationException {
 		if (want != e.applied) setApi.invoke(e.entry, e.applied = want, USER);
+	}
+
+	/**
+	 * (perf) The preset's LOD distance, but never above the player's own DH setting: the presets exist to lower DH's default 256
+	 * chunks for the shaders' frame cost, and a player who chose 32 or 40 must not have that quietly raised. getTrueValue is the
+	 * player's value under any API override, so the cap is stable while ours is applied.
+	 */
+	private static Object radius(int preset) {
+		int cap = preset;
+		try {
+			Object own = getTrue.invoke(RADIUS.entry);
+			if (own instanceof Number n) cap = Math.min(preset, n.intValue());
+		} catch (ReflectiveOperationException e) {
+			// the preset's own value, as before
+		}
+		if (cap != radiusCap) {
+			radiusCap = cap;
+			radiusValue = Integer.valueOf(cap);
+		}
+		return radiusValue;
 	}
 
 	/** Boolean.FALSE (override off) unless the flag says "dh". */

@@ -460,10 +460,14 @@ public final class ColorLights {
 
 		// reads: the fine window nearest first, then the coarse window's sections past it (within the render distance)
 		long t0 = System.nanoTime(), end = t0 + (frame - levelFrame < 240 ? 3 * BUDGET_NS : BUDGET_NS);
-		boolean retry = frame % 60 == 0;
-		if (!fineSettled || retry) {
-			boolean budgetHit = false;
-			for (int o : FINE_ORDER) {
+		// (perf) the windows' 60-frame re-read is spread over 60 frames, one slice a frame: it used to re-read every section in
+		// one frame (up to the whole budget), a 1-3 ms spike every 60 frames that the average FPS never showed (jitter)
+		int slice = (int) (frame % 60);
+		{
+			boolean retry = fineSettled, budgetHit = false;
+			int step = retry ? 60 : 1, first = retry ? slice : 0;
+			for (int oi = first; oi < FINE_ORDER.length; oi += step) {
+				int o = FINE_ORDER[oi];
 				int sx = fx0 + (o & 255), sy = fy0 + ((o >> 8) & 255), sz = fz0 + (o >> 16);
 				int s = fineSlot(sx, sy, sz);
 				if (fineState[s] == 1 || fineState[s] == 2 && !retry) continue;
@@ -487,11 +491,13 @@ public final class ColorLights {
 			}
 			if (!budgetHit) fineSettled = true;
 		}
-		if (!coarseSettled || retry) {
+		{
+			boolean retry = coarseSettled, budgetHit = false;
+			int step = retry ? 60 : 1, first = retry ? slice : 0;
 			int rd = Minecraft.getInstance().options.getEffectiveRenderDistance() + 1;
 			int csx = bx >> 4, csz = bz >> 4;
-			boolean budgetHit = false;
-			for (int o : COARSE_ORDER) {
+			for (int oi = first; oi < COARSE_ORDER.length; oi += step) {
+				int o = COARSE_ORDER[oi];
 				if (System.nanoTime() > end) {
 					budgetHit = true;
 					break;

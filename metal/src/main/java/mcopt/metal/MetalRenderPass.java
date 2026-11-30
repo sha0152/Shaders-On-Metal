@@ -93,7 +93,7 @@ final class MetalRenderPass implements RenderPassBackend {
 			this.pipeline = p;
 			this.slots = this.delegate.setPipeline(this.enc, p, p.uniforms);
 			Arrays.fill(this.pending, 0, p.uniforms.size(), null);
-			Arrays.fill(this.bound, null);
+			Arrays.fill(this.bound, 0, p.uniforms.size(), null);
 			this.dirtyUpTo = p.uniforms.size();
 			return;
 		}
@@ -109,6 +109,7 @@ final class MetalRenderPass implements RenderPassBackend {
 		this.recording = record ? p : null;
 		Native.pipeline(this.enc, p.state(this.formats, this.hasDepth), p.depthState, p.cull ? 1 : 0, p.wireframe ? 1 : 0, p.depthBiasConstant, p.depthBiasSlope, p.primitive);
 		Arrays.fill(this.pending, 0, p.uniforms.size(), null);
+		Arrays.fill(this.bound, 0, p.uniforms.size(), null);
 		this.dirtyUpTo = p.uniforms.size();
 	}
 
@@ -198,8 +199,9 @@ final class MetalRenderPass implements RenderPassBackend {
 
 	/** After MetalTerrain split the pass: the reopened encoder has none of the frontend's state, so bind it all again. */
 	private void rebind() {
-		Arrays.fill(this.bound, null);
-		this.dirtyUpTo = Objects.requireNonNull(this.pipeline).uniforms.size();
+		MetalPipeline p = Objects.requireNonNull(this.pipeline);
+		Arrays.fill(this.bound, 0, p.uniforms.size(), null);
+		this.dirtyUpTo = p.uniforms.size();
 		this.bindUniforms(0);
 		Native.scissor(this.enc, this.scissor[0], this.scissor[1], this.scissor[2], this.scissor[3]);
 		for (int slot = 0; slot < this.vertexBuffers.length; slot++) {
@@ -339,8 +341,7 @@ final class MetalRenderPass implements RenderPassBackend {
 		if (!this.delegated()) return;
 		this.bindUniforms(1);
 		this.indices += (long) indexCount * instanceCount;
-		String name = Objects.requireNonNull(this.pipeline).name;
-		boolean clouds = name.equals("minecraft:pipeline/clouds") || name.equals("minecraft:pipeline/flat_clouds");
+		boolean clouds = Objects.requireNonNull(this.pipeline).clouds;
 		// native shading's volumetric clouds (M3) replace vanilla's: their draw is skipped (static final false without shading)
 		if (clouds && mcopt.metal.shade.clouds.ShadeClouds.ON && mcopt.metal.shade.clouds.ShadeClouds.replacesVanilla()) return;
 		if (this.encoder.terrain.split && clouds && instanceCount == 1 && firstIndex == 0 && vertexOffset == 0 && this.drawClouds(indexCount / 6)) return;

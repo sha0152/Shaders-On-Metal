@@ -5,8 +5,12 @@ package mcopt.metal.lod;
  * this package loads and the mixins that call into it are rejected by LodMixinPlugin.
  */
 public final class LodConfig {
-	/** -Dmcopt.lod=true: far terrain on. A radius alone turns it on too. */
-	public static final boolean ENABLED = Boolean.getBoolean("mcopt.lod") || System.getProperty("mcopt.lod.radius") != null;
+	/**
+	 * -Dmcopt.lod=true: far terrain on. A radius alone turns it on too. With Distant Horizons installed it stays off: DH draws
+	 * the far terrain itself, and both would draw it (double the geometry and the cost) unless -Dmcopt.lod.withDh=true.
+	 */
+	public static final boolean ENABLED = (Boolean.getBoolean("mcopt.lod") || System.getProperty("mcopt.lod.radius") != null)
+			&& (!mcopt.metal.DhCompat.loaded() || Boolean.getBoolean("mcopt.lod.withDh"));
 	/**
 	 * -Dmcopt.lod.small=true: far terrain for small GPUs (a MacBook Neo's 5 cores). Its cost there is
 	 * geometry (the GPU cull and its survivors' quads), not pixels, so this mode culls and draws fewer cells: a quarter-size

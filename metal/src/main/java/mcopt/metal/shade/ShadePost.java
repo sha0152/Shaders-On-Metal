@@ -160,6 +160,12 @@ public final class ShadePost {
 	private static final List<long[]> retired = new ArrayList<>();
 	private static final ByteBuffer params = ByteBuffer.allocateDirect(96).order(ByteOrder.LITTLE_ENDIAN);
 	private static boolean loggedDh;
+	/**
+	 * The redirect's colorFormats per lean tag (ShadeLean.tag() < 256): the same array every frame, so MetalPipeline.state's
+	 * identity cache hits instead of rebuilding the variant key (a String) on every pipeline switch of the world pass.
+	 */
+	private static final int[][] LEAN_FORMATS = new int[256][];
+	private static final int[] HAND_FORMATS = {ShadeEntity.HAND_FORMAT};
 	/** This frame's live render size (the TAAU sub-rect of the HDR targets; = width x height without TAAU) and world depth. */
 	private static int liveWidth, liveHeight;
 	private static @Nullable GpuTexture worldDepth;
@@ -542,7 +548,9 @@ public final class ShadePost {
 			clears = new float[][] {{h[0], h[1], h[2], clear[3]}};
 		}
 		// M3.1: this frame's lean tag (ShadeLean) selects the Sodium terrain's variant without the module code it can't use
-		int[] formats = {ShadeConfig.HDR_FORMAT | ShadeLean.tag() << ShadeMsl.LEAN_SHIFT};
+		int tag = ShadeLean.tag(), slot = tag & 255, format = ShadeConfig.HDR_FORMAT | tag << ShadeMsl.LEAN_SHIFT;
+		int[] formats = LEAN_FORMATS[slot];
+		if (formats == null || formats[0] != format) formats = LEAN_FORMATS[slot] = new int[] {format};
 		// (FT2.8, audit idx 110) DH's composite (no depth test, no depth write: its own depth is a dummy) on the world's depth,
 		// loaded: the game's 'Main' pass right after it then continues the same encoder instead of storing the HDR target and
 		// loading it again (and the dummy depth's load + store). mcopt.shade.dh.mergeMain=false: on its own depth, as FT2.7
@@ -566,7 +574,7 @@ public final class ShadePost {
 		if (colors.get(0).textureView().baseMipLevel() != 0 || MetalBridge.textureFormat(texture) != ShadeRender.RGBA8) return null;
 		float[] clear = MetalBridge.takePendingColorClear(encoder, texture);
 		return MetalHooks.Redirect.formats(new long[] {MetalBridge.textureHandle(texture)}, clear == null ? null : new float[][] {clear}, texture.getWidth(0),
-			texture.getHeight(0), new int[] {ShadeEntity.HAND_FORMAT});
+			texture.getHeight(0), HAND_FORMATS);
 	}
 
 	private static void openBridge() {
