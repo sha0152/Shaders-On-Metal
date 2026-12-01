@@ -253,6 +253,9 @@ public final class ShadeDims {
 
 	private static float fogDensity;
 	private static boolean bossFog;
+	/** (2.0.6) mcopt.shade.dims.endFlash.log: say once, in the log, when vanilla hands over an out-of-range intensity. */
+	private static final boolean LOG_FLASH = Boolean.getBoolean("mcopt.shade.dims.endFlash.log");
+	private static boolean flashLogged;
 
 	private static void end(ShadeFrame f, SkyRenderState sky, float k) {
 		float[] key = srgbLin(0xC7B8FF);
@@ -289,10 +292,15 @@ public final class ShadeDims {
 		bossFog = net.minecraft.client.Minecraft.getInstance().gui.hud.getBossOverlay().shouldCreateWorldFog();
 		fogDensity = END_FOG_SIGMA * DimsConfig.user("mcopt.shade.user.endFog") * (bossFog ? 2.5f : 1f); // (1.1) the player's End haze, live
 		// the End flash (26.x): direction from the sky state's angles, as SkyRenderer places its sprite
-		// (2.0.5) a non-finite or out-of-range intensity (a frame that did not update it) would light the whole dimension every
-		// frame; mcopt.shade.dims.endFlash=false takes the flash out of the look for an A/B of the End's flashing
-		float target = DimsConfig.endFlash() && Float.isFinite(sky.endFlashIntensity)
-			? Math.min(1f, Math.max(0f, sky.endFlashIntensity)) : 0f;
+		// (2.0.5, the End's endstone flashing) vanilla's sky.endFlashIntensity is not always in 0..1 - a frame that does not
+		// update it, or a value in other units, multiplied the flash into the terrain light far too strongly, and it varied per
+		// frame. Bounded here, it cannot light the whole dimension; mcopt.shade.dims.endFlash=false takes it out entirely.
+		float raw = sky.endFlashIntensity;
+		if (LOG_FLASH && !flashLogged && !(raw >= 0f && raw <= 1f)) {
+			flashLogged = true;
+			System.out.println("[mcopt] shade: the End's flash intensity was out of range (" + raw + "); clamped to 0..1");
+		}
+		float target = DimsConfig.endFlash() && Float.isFinite(raw) ? Math.min(1f, Math.max(0f, raw)) : 0f;
 		flash += (target - flash) * Math.min(1f, k * 6f);
 		if (target > 1e-4f) {
 			Matrix3f m = new Matrix3f().rotateY((float) Math.toRadians(180f - sky.endFlashYAngle)).rotateX((float) Math.toRadians(-90f - sky.endFlashXAngle));
