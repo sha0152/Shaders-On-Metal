@@ -42,6 +42,17 @@ static inline bool shadeDimsLit(constant ShadeFrame &f) { return f.flags.x != SH
 static inline int shadeDimKind(constant ShadeLook &L) { return int(L.dimTint.w) & 3; }
 static inline bool shadeDimsBit(constant ShadeLook &L, int b) { return ((int(L.dimTint.w) >> 2) & b) != 0; }
 
+// (2.0.3) Where nothing drew, the HDR target still holds the frame's clear colour: ShadePost's redirect converts main's clear
+// (the game's fog colour, f.fogColor) to radiance. This tests for that colour itself. It used to be "dimmer than 1.5 x the
+// fog colour", and that magnitude bound sat right where the End's void lives: Distant Horizons' far LODs are dim there, so a
+// few percent of change per frame (exposure, the AA jitter, the LOD's own fade) flipped those pixels between the End sky and
+// the LOD - endstone flickering in the void. An equality test cannot flip: a pixel is the clear colour or it is not.
+static inline bool shadeClearPixel(float3 c, constant ShadeFrame &f, constant ShadeLook &L) {
+	float3 clr = shadeLdrToHdr(f.fogColor.rgb, L);
+	if (all(abs(c - clr) <= 0.06 * max(clr, float3(1e-3)))) return true;
+	return all(abs(c) <= 1e-3); // a black clear (the sky box's own): the void, not a LOD
+}
+
 // M3.3: vanilla's suspended Nether motes are near black (warped spores 0.1 / 0.1 / 0.3, ash 0..0.5 grey): made for its
 // near-black fog, they read as dark specks in our lit haze. Their albedo's luminance is lifted to a floor, the hue kept
 // (warped spores read blue, as the wiki describes them; ash grey); brighter particles are untouched.
@@ -292,7 +303,7 @@ static float3 shadeDimsFog(float3 c, float3 wp, bool geo, constant ShadeFrame &f
 		// (2.0.2) with Distant Horizons an empty-depth pixel is one of its LODs, but only where it is brighter than the
 		// frame's clear colour: where nothing drew, the pixel still holds that clear, and keeping it kept a stale image in
 		// the sky (the Nether's void showed the lava of a frame before, flickering with DH's LODs). The test the End uses.
-		if (keepSky && shadeLuma(c) > shadeLuma(S * ex) * 1.5 + 1e-4) return c;
+		if (keepSky && !shadeClearPixel(c, f, L)) return c;
 		return smoke;
 	}
 	float d = length(wp);
