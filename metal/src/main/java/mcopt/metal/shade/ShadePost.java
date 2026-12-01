@@ -151,6 +151,13 @@ public final class ShadePost {
 	/** World passes are being redirected (between LevelRenderer.render HEAD and the tone map). */
 	private static boolean world;
 	private static boolean bridgeOpen, bridgeUsed;
+	/**
+	 * This frame's HDR target has been cleared (main's pending clear, an explicit one, Distant Horizons' first pass or the
+	 * previous frame's colour): a frame's first pass into main must start from a clear, never from last frame's image.
+	 */
+	private static boolean frameCleared;
+	/** The last clear colour a frame's first pass got (main's, LDR): see redirect(). */
+	private static float @Nullable [] lastClear;
 	/** This HDR target pair has had a frame finished into it since its allocation (prevScene is readable next frame). */
 	private static boolean prevWritten;
 	private static @Nullable GpuTexture mainColor;
@@ -315,6 +322,7 @@ public final class ShadePost {
 		world = true;
 		bridgeOpen = false;
 		bridgeUsed = false;
+		frameCleared = false;
 		mcopt.metal.shade.dims.DimsDebug.beginFrame(); // M3.3 dev: mcopt.shade.passLog (off unless set)
 		vlLight = vlDist = 0;
 		liveWidth = w;
@@ -542,10 +550,17 @@ public final class ShadePost {
 		} else {
 			clear = MetalBridge.takePendingColorClear(encoder, mainColor);
 		}
+		if (clear != null) lastClear = clear;
+		// (2.0.2) a frame's first pass into main starts the HDR target from the frame's own clear even when that clear went
+		// somewhere else (a pass into main the redirect skipped, Distant Horizons' first pass without mcopt.shade.dhClear):
+		// loading last frame's image left it in the sky, where the Nether and the End have no sky pass to cover it (the lava
+		// and the endstone of a frame before, flickering as the camera moved)
+		else if (!frameCleared) clear = lastClear;
 		float[][] clears = null;
 		if (clear != null) {
 			float[] h = ShadeFrameUpdater.LOOK.ldrToHdr(clear[0], clear[1], clear[2]);
 			clears = new float[][] {{h[0], h[1], h[2], clear[3]}};
+			frameCleared = true;
 		}
 		// M3.1: this frame's lean tag (ShadeLean) selects the Sodium terrain's variant without the module code it can't use
 		int tag = ShadeLean.tag(), slot = tag & 255, format = ShadeConfig.HDR_FORMAT | tag << ShadeMsl.LEAN_SHIFT;
@@ -601,7 +616,9 @@ public final class ShadePost {
 		// the frame's clear of main is still pending and the HDR target still holds the last frame: apply the clear there
 		// first, as the redirect does for the first world pass. Without it DH's TAA + sharpen re-processed last frame's image
 		// every frame where nothing else draws (the End + DH grey checkerboard / coloured noise, SKYDIMS.md 6.6 and M3.3).
+		if (clear != null) lastClear = clear;
 		if (clear != null && mcopt.metal.shade.dims.DimsDebug.dhClear()) {
+			frameCleared = true;
 			float[] h = ShadeFrameUpdater.LOOK.ldrToHdr(clear[0], clear[1], clear[2]);
 			MetalBridge.renderBegin(enc, new long[] {hdr[frame & 1]}, new float[][] {{h[0], h[1], h[2], clear[3]}}, 0, false, 0f, width, height);
 			mcopt.metal.shade.dims.DimsDebug.note("main's pending clear applied to the HDR target");

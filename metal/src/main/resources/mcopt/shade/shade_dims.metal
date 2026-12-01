@@ -286,9 +286,14 @@ static float3 shadeDimsFog(float3 c, float3 wp, bool geo, constant ShadeFrame &f
 	float3 S = f.horizon[SHADE_DP_FOG].rgb;
 	float3 lava = f.horizon[SHADE_DP_LAVA].rgb;
 	if (!geo) {
-		if (!nether || keepSky) return c;
+		if (!nether) return c;
 		float g = exp(-max(yc - L.dimTint.y, 0.0) / 40.0);
-		return (S + lava * (0.06 * g)) * ex; // the Nether's void: smoke all the way
+		float3 smoke = (S + lava * (0.06 * g)) * ex; // the Nether's void: smoke all the way
+		// (2.0.2) with Distant Horizons an empty-depth pixel is one of its LODs, but only where it is brighter than the
+		// frame's clear colour: where nothing drew, the pixel still holds that clear, and keeping it kept a stale image in
+		// the sky (the Nether's void showed the lava of a frame before, flickering with DH's LODs). The test the End uses.
+		if (keepSky && shadeLuma(c) > shadeLuma(S * ex) * 1.5 + 1e-4) return c;
+		return smoke;
 	}
 	float d = length(wp);
 	float3 v = wp / max(d, 1e-4);
