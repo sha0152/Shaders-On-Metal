@@ -169,7 +169,8 @@ public final class ShadeOptions {
 				"How dark cloud shadows are.", 0, 100, () -> 80, 1f),
 			num("mcopt.shade.waterShadowSoft", "Sombras en el agua", "Water shadow blur", "Qué tan difusas son las sombras sobre el agua.",
 				"How blurry shadows on water are.", 0, 80, () -> 20, 10, ""),
-			toggle("mcopt.shade.endShadows", "Sombras en el End", "Shadows in the End", "La luz del End proyecta sombras.", "The End's light casts shadows.", true));
+			toggle("mcopt.shade.endShadows", "Sombras en el End", "Shadows in the End", "La luz del End proyecta sombras.", "The End's light casts shadows.", true),
+			toggle("mcopt.shade.dims.endFlash", "Destello del End", "End flash", "El destello del End ilumina la isla.", "The End flash lights the island.", true));
 
 		page("Color y cámara", "Colour and camera", "Brillo, colores, exposición, resplandor y nitidez.", "Brightness, colours, exposure, bloom and sharpness.",
 			h("Color", "Colour"),

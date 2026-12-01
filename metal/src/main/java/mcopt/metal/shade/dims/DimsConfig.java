@@ -90,6 +90,13 @@ public final class DimsConfig {
 		return DIMS && Live.b("mcopt.shade.endShadows", true);
 	}
 
+	/** (2.0.5) live: the End flash this frame (mcopt.shade.dims.endFlash). The flash is vanilla's state (sky.endFlashIntensity);
+	 * a frame that did not update it would otherwise light the whole dimension, and turning it off separates the End's flashing
+	 * from the rest of its look. */
+	public static boolean endFlash() {
+		return DIMS && Live.b("mcopt.shade.dims.endFlash", true);
+	}
+
 	/** (1.1) live: the Nether's heat shimmer this frame (mcopt.shade.netherShimmer; the preset's default, NETHER_SHIMMER at startup). */
 	public static boolean netherShimmer() {
 		return DIMS && Live.b("mcopt.shade.netherShimmer", Shade.TIER >= 2);
