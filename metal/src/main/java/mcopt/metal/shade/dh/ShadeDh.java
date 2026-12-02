@@ -161,9 +161,12 @@ public final class ShadeDh {
 			apply(SHADING, shading && LIGHT && off("mcopt.shade.dh.shading") != null ? named(shadingEnum, "-", "DISABLED") : null);
 			// FT2 (2026-10-08 night): how far around the camera DH skips LODs that the vanilla terrain covers (0..1 of the vanilla
 			// render distance; "dh" = DH's own setting): LODs there are rasterized and lit for nothing
-			// (pricedh1, DH 40 chunks, render distance 16: 0.5 -0.48 to -0.69 ms, 0.8 -1.04 / -1.07 ms; no holes in the still shots;
-			// DH warns of holes when flying into terrain not loaded yet: 0.5 by default, with its fast-movement reduction on)
-			apply(OVERDRAW, shading ? number("mcopt.shade.dh.overdraw", "0.5") : null);
+			// (pricedh1, DH 40 chunks, render distance 16: 0.5 -0.48 to -0.69 ms, 0.8 -1.04 / -1.07 ms).
+			// (2.0.8) 0 by default: what it skips is a hole wherever those chunks are not loaded yet - DH's own docs warn about
+			// exactly that, and it is what "the LODs vanish in a square while flying, until the chunks load" is: DH culls per
+			// section, so the skipped band is a square, and it fills only when the real chunks arrive. 0.5-0.7 ms is not worth a
+			// hole in the world; mcopt.shade.dh.overdraw=0.5 (or "dh") brings the old default back for anyone who wants it.
+			apply(OVERDRAW, shading ? number("mcopt.shade.dh.overdraw", "0") : null);
 			// (1.2.2) Gael's DH "Low" (transparency DISABLED) drew the LODs' water opaque in DH's terrain pass: flat vanilla
 			// blue far away, a hard edge where the vanilla water ends (v122-ring-gael). COMPLETE while the shade frame runs
 			// (mcopt.shade.dh.transparency=dh: DH's own); the LODs rebuild with the water in the translucent pipeline
