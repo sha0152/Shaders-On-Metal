@@ -308,7 +308,13 @@ static float3 shadeDimsFog(float3 c, float3 wp, bool geo, constant ShadeFrame &f
 	}
 	float d = length(wp);
 	float3 v = wp / max(d, 1e-4);
-	float tau = sigma * d;
+	// (2.0.7) the End's haze is a plain per-block extinction (END_FOG_SIGMA 0.0045), so past the render distance it was
+	// opaque: at 500 blocks 89 % of the pixel, at 1000 blocks 99 %. With Distant Horizons the world continues out there,
+	// so its LODs - the End's outer islands - came out as flat violet boxes. The game's own fog ends at the render
+	// distance, so stop the thickening there: geometry beyond it (only DH's LODs) gets the haze of the world's edge, not
+	// a wall. Everything inside the render distance is unchanged (dc == d), so no look changes where terrain was drawn.
+	float dc = f.fogRange.w > 16.0 && f.fogRange.w < 1e5 ? min(d, f.fogRange.w) : d;
+	float tau = sigma * dc;
 	if (nether) tau += sigma * 1.0 * shadeLayerDepth(yc, v.y, d, L.dimTint.y + 6.0, 16.0);
 	float3 mid = float3(f.cameraBlock.xyz) + f.cameraFract.xyz + wp * 0.5;
 	float n = shadeDimsNoise(mw, mid.xz * (1.0 / 40.0) + float2(mid.y * (1.0 / 70.0), 0.0) + L.clock2.x * float2(0.004, 0.0017)); // (FT2.8: the sky's slow clock, no jump)

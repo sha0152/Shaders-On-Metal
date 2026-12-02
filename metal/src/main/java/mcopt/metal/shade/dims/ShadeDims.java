@@ -374,6 +374,10 @@ public final class ShadeDims {
 			float border = f.fogRenderStart < f.fogRenderEnd && f.fogRenderEnd < 1e5f ? f.fogRenderEnd : 0f;
 			// the Nether's view distance (Sodium culls there): the border fog closes the view just before it
 			if (nether && netherCull > 0f) border = border > 0f ? Math.min(border, netherCull * 0.97f) : netherCull * 0.97f;
+			// (2.0.7) the border fog exists to hide the edge of the loaded world at the render distance. With Distant Horizons
+			// there is no edge there - its LODs continue past it - so the fog only flattened them (and the terrain just inside
+			// it) into the End's flat violet: the "purple boxes" around the outer islands. No edge, no border.
+			else if (mcopt.metal.DhCompat.loaded()) border = 0f;
 			put4(L, ShadeLook.DIM_TINT, fogDensity, NETHER_LAVA_Y, border, (nether ? 1 : bossFog ? 3 : 2) + 4 * dimBits);
 			put4(L, ShadeLook.FLASH, flashDir.x, flashDir.y, flashDir.z, nether ? 0f : flash);
 			// stay moody: less metering (bible: Nether 0.3, End 0.4), no Purkinje shift, a little more bloom
