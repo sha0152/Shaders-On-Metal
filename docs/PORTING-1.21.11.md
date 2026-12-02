@@ -33,7 +33,9 @@ not exist in 1.21.11.
 The branch switches the build to 1.21.11 with official Mojang mappings and the legacy `fabric-loom`
 plugin (1.21.11 is obfuscated; 26.3 ships deobfuscated, which is why the original used
 `net.fabricmc.fabric-loom`). Loom resolves 1.21.11 and reaches `:metal:compileJava`, which reports
-**5,844 errors** (with `-Xmaxerrs 100000`). The largest groups:
+**5,844 errors** (with `-Xmaxerrs 100000`). Some of those are missing Mixin/ASM compile dependencies
+(straightforward to add); the RenderPearl and 26.3-only Minecraft classes are the real blockers. The
+largest groups:
 
 ```
 3512  cannot find symbol
