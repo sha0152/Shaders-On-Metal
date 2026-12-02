@@ -1,15 +1,16 @@
 plugins {
-	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'fabric-loom' version "${loom_version}"
 }
 
 version = '2.0.1-alpha'
 
 dependencies {
 	minecraft "com.mojang:minecraft:${minecraft_version}"
+        mappings loom.officialMojangMappings()
 	implementation "net.fabricmc:fabric-loader:${loader_version}"
 	// Our mesher's FRAPI path (mcopt.metal.own.OwnFrapi, loaded only when Fabric API's renderer API is): compile only, never bundled.
-	compileOnly "net.fabricmc.fabric-api:fabric-renderer-api-v1:17.0.15+79385d0b5d"
-	compileOnly "net.fabricmc.fabric-api:fabric-api-base:2.0.6+fcdff87f5d"
+	compileOnly "net.fabricmc.fabric-api:fabric-renderer-api-v1:8.0.3+f4ffd2e53e"
+	compileOnly "net.fabricmc.fabric-api:fabric-api-base:1.0.5+4ebb5c083e"
 }
 
 def nativeOut = layout.buildDirectory.dir('natives/natives')
